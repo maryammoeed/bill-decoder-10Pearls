@@ -1,0 +1,19 @@
+# secrets and local environments
+.env
+**/.env
+.venv/
+**/.venv/
+venv/
+# caches
+**/.cache/
+__pycache__/
+*.pyc
+.pytest_cache/
+# data/: bill images stay local because real bills contain personal information.
+# Committed: the folder layout (.gitkeep), data/README.md and the blank CSV templates.
+data/**
+!data/**/
+!data/README.md
+!data/**/.gitkeep
+!data/test/csv/level1.csv
+!data/test/csv/level2.csv
