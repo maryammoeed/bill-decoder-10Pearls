@@ -10,20 +10,36 @@ from dotenv import load_dotenv
 SOURCE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(SOURCE_DIR / ".env")
 
-# Sensible default model per provider, used when MODEL_NAME is not set.
+# The challenge allows only these models (Claude Haiku 4.5, Gemini 3.5 Flash / Flash-Lite,
+# Gemini 3.1 Flash / Flash-Lite, GPT-4.1 mini, GPT-5 mini). The code refuses to call anything else.
+ALLOWED_MODELS = {
+    "anthropic": ("claude-haiku-4-5",),
+    "gemini": ("gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash", "gemini-3.1-flash-lite"),
+    "openai": ("gpt-4.1-mini", "gpt-5-mini"),
+    "azure": ("gpt-4.1-mini", "gpt-5-mini"),  # Azure: name the deployment after the model
+}
+
+# Default model per provider, used when MODEL_NAME is not set.
 DEFAULT_MODELS = {
-    "anthropic": "claude-sonnet-5-5",
-    "openai": "gpt-4.1",
-    "gemini": "gemini-3.8-flash",
-    "grok": "grok-4",
-    "azure": "gpt-4.1",
+    "anthropic": "claude-haiku-4-5",
+    "gemini": "gemini-3.5-flash",
+    "openai": "gpt-4.1-mini",
+    "azure": "gpt-4.1-mini",
 }
 
 # OpenAI-compatible endpoints for providers that expose one.
 DEFAULT_BASE_URLS = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/",
-    "grok": "https://api.x.ai/v1",
 }
+
+
+def is_allowed_model(provider: str, model: str) -> bool:
+    m = model.strip().lower()
+    for allowed in ALLOWED_MODELS.get(provider, ()):
+        # exact ID, or a dated snapshot of it (e.g. claude-haiku-4-5-20251001)
+        if m == allowed or (m.startswith(allowed + "-") and m[len(allowed) + 1:].isdigit()):
+            return True
+    return False
 
 
 def resolve_path(value: str) -> Path:
@@ -111,6 +127,13 @@ def get_settings(require_key: bool = True) -> Settings:
             "No API key found. Copy source/.env.example to source/.env and set API_KEY "
             f"to a valid {provider} key (or export API_KEY in your shell)."
         )
+    answer_model = _getenv("ANSWER_MODEL_NAME", "").strip() or model
+    for name, value in (("MODEL_NAME", model), ("ANSWER_MODEL_NAME", answer_model)):
+        if not is_allowed_model(provider, value):
+            raise ConfigError(
+                f"{name}={value!r} is not an allowed model for {provider}. "
+                f"Allowed: {', '.join(ALLOWED_MODELS[provider])}."
+            )
     base_url = _getenv("BASE_URL", "").strip() or DEFAULT_BASE_URLS.get(provider)
     if provider == "azure" and not base_url:
         raise ConfigError("MODEL_PROVIDER=azure needs BASE_URL set to your Azure OpenAI endpoint.")
@@ -124,7 +147,7 @@ def get_settings(require_key: bool = True) -> Settings:
         image_tiles=_bool("IMAGE_TILES", True),
         verify_pass=_bool("VERIFY_PASS", True),
         answer_with_image=_bool("ANSWER_WITH_IMAGE", True),
-        answer_model=_getenv("ANSWER_MODEL_NAME", "").strip() or model,
+        answer_model=answer_model,
         calculator_tool=_bool("CALCULATOR_TOOL", True),
         max_workers=max(1, _int("MAX_WORKERS", 3)),
         request_timeout=_int("REQUEST_TIMEOUT", 180),

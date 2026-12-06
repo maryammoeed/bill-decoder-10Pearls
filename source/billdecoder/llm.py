@@ -6,8 +6,9 @@ Every model call in the project goes through `LLM.run_tools()`:
   * it must finish by calling the `final_tool`, whose JSON arguments are the
     result. Forcing a tool call gives structured output on every provider.
 
-Supported: Anthropic natively; OpenAI, Azure OpenAI, Google Gemini and xAI Grok
-through the OpenAI-compatible Chat Completions API.
+Supported: Anthropic natively; OpenAI, Azure OpenAI and Google Gemini through the
+OpenAI-compatible Chat Completions API. Only the challenge's allowed models are
+accepted (see config.ALLOWED_MODELS).
 """
 from __future__ import annotations
 
